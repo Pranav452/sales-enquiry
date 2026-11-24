@@ -33,6 +33,7 @@ export const MANILAL_SALES_PERSONS = [
   "SHRADDHA",
   "VAISHNAVI",
   "VIJAY DESHMUKH",
+  "VIKAS JHA",
 ]
 
 // Maps legacy MSSQL codes → display names for dashboard charts
