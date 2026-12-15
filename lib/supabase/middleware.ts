@@ -38,6 +38,11 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
+  // Vercel cron has no user session; the route itself requires CRON_SECRET.
+  if (pathname === "/api/cron/freehand-reminders") {
+    return supabaseResponse
+  }
+
   // Not logged in — send to login (unless already there)
   if (!user && pathname !== "/login") {
     const url = request.nextUrl.clone()

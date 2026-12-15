@@ -30,10 +30,13 @@ import {
   X,
   FileText,
   Globe,
+  Ship,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { ACTIVITY_TYPE_MAP } from "@/lib/constants/activities"
+import { FH_ITEM_MAP, dueRelativeLabel, formatDueAt, istNow } from "@/lib/constants/freehand"
+import type { FhTask } from "@/lib/types/freehand"
 import { useChatDock } from "@/lib/store/chatDock"
 import { useChatGlobalRealtime } from "@/components/chat/useChatGlobalRealtime"
 import { ChatDock } from "@/components/chat/ChatDock"
@@ -75,16 +78,22 @@ interface ChatRoom {
 function useNotifications(userId: string) {
   const [reminders,    setReminders]    = useState<Reminder[]>([])
   const [chatRooms,    setChatRooms]    = useState<ChatRoom[]>([])
+  const [cutoffs,      setCutoffs]      = useState<FhTask[]>([])
   const [loading,      setLoading]      = useState(true)
 
   const fetchAll = useCallback(async () => {
     try {
-      const [remRes, chatRes] = await Promise.all([
+      const [remRes, chatRes, fhRes] = await Promise.all([
         fetch("/api/activities/reminders"),
         fetch("/api/chat/rooms"),
+        fetch("/api/freehand/reminders"),
       ])
       if (remRes.ok)  setReminders(await remRes.json())
       if (chatRes.ok) setChatRooms(await chatRes.json())
+      if (fhRes.ok) {
+        const data: unknown = await fhRes.json()
+        setCutoffs(Array.isArray(data) ? (data as FhTask[]) : [])
+      }
     } catch {
       // silent — notifications are non-critical
     } finally {
@@ -104,7 +113,7 @@ function useNotifications(userId: string) {
 
   const unreadRooms  = chatRooms.filter((r) => r.unread_count > 0)
   const totalUnread  = unreadRooms.reduce((s, r) => s + r.unread_count, 0)
-  const totalCount   = reminders.length + totalUnread
+  const totalCount   = reminders.length + totalUnread + cutoffs.length
 
   async function dismissReminder(id: string) {
     // Optimistic update
@@ -112,7 +121,7 @@ function useNotifications(userId: string) {
     await fetch(`/api/activities/reminders?id=${id}`, { method: "PATCH" })
   }
 
-  return { reminders, unreadRooms, totalCount, loading, dismissReminder, refetch: fetchAll }
+  return { reminders, unreadRooms, cutoffs, totalCount, loading, dismissReminder, refetch: fetchAll }
 }
 
 // ─── Notification panel ───────────────────────────────────────
@@ -142,6 +151,7 @@ function overdueLabel(reminderDate: string): string {
 interface PanelProps {
   reminders:    Reminder[]
   unreadRooms:  ChatRoom[]
+  cutoffs:      FhTask[]
   totalCount:   number
   loading:      boolean
   userId:       string
@@ -151,9 +161,11 @@ interface PanelProps {
 }
 
 function NotificationPanel({
-  reminders, unreadRooms, totalCount, loading, userId,
+  reminders, unreadRooms, cutoffs, totalCount, loading, userId,
   onDismiss, onClose, onOpenChat,
 }: PanelProps) {
+  // IST 'YYYY-MM-DD HH:mm', read once each time the panel opens
+  const [now] = useState(istNow)
   return (
     <div
       className={cn(
@@ -189,7 +201,59 @@ function NotificationPanel({
       {!loading && totalCount === 0 && (
         <div className="py-10 text-center space-y-1">
           <p className="text-sm font-medium text-foreground">All caught up</p>
-          <p className="text-xs text-muted-foreground">No pending reminders or unread messages.</p>
+          <p className="text-xs text-muted-foreground">No pending reminders, cut-offs or unread messages.</p>
+        </div>
+      )}
+
+      {/* ── Freehand cut-offs section ───────────────────── */}
+      {cutoffs.length > 0 && (
+        <div>
+          <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Cut-offs ({cutoffs.length})
+          </p>
+          {cutoffs.map((t) => {
+            const def     = FH_ITEM_MAP[t.item_key]
+            const overdue = !!t.due_at && t.due_at < now
+            return (
+              <Link
+                key={t.id}
+                href={`/freehand/${t.shipment_id}#item-${t.item_key}`}
+                onClick={onClose}
+                className={cn(
+                  "px-4 py-3 border-b border-border/50 flex items-start gap-3",
+                  "hover:bg-accent/50 transition-colors"
+                )}
+              >
+                <div className={cn(
+                  "mt-1 h-2 w-2 rounded-full shrink-0",
+                  overdue ? "bg-red-500" : "bg-amber-500"
+                )} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-foreground truncate">
+                    {def?.label ?? t.item_key}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {t.booking_no}{t.shipper ? ` · ${t.shipper}` : ""}
+                  </p>
+                  {t.due_at && (
+                    <p className={cn(
+                      "text-[11px] font-medium mt-0.5",
+                      overdue ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"
+                    )}>
+                      {def?.cutoff ?? "Due"} {formatDueAt(t.due_at)} · {dueRelativeLabel(t.due_at, now)}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            )
+          })}
+          <Link
+            href={`/freehand?tab=tasks&tview=${cutoffs.some((t) => !!t.due_at && t.due_at < now) ? "overdue" : "due_soon"}`}
+            onClick={onClose}
+            className="block px-4 py-2 text-[11px] text-primary hover:underline font-medium"
+          >
+            View all freehand tasks →
+          </Link>
         </div>
       )}
 
@@ -361,7 +425,7 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
   const [bellOpen, setBellOpen]   = useState(false)
   const bellRef = useRef<HTMLDivElement>(null)
 
-  const { reminders, unreadRooms, totalCount, loading, dismissReminder } =
+  const { reminders, unreadRooms, cutoffs, totalCount, loading, dismissReminder } =
     useNotifications(userId)
 
   // ── Web Push registration ───────────────────────────────────
@@ -423,6 +487,7 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
     { label: "Rate Explorer",     href: "/rates",                  icon: TrendingUp },
     { label: "Chat",              href: "/chat",                   icon: MessageSquare },
     { label: "Quotations",        href: "/quotations",             icon: FileText },
+    { label: "Freehand Tracker",  href: "/freehand",               icon: Ship },
     ...(role === "admin"
       ? [
           { label: "Dashboard",          href: "/dashboard",           icon: LayoutDashboard },
@@ -514,6 +579,7 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
             <NotificationPanel
               reminders={reminders}
               unreadRooms={unreadRooms}
+              cutoffs={cutoffs}
               totalCount={totalCount}
               loading={loading}
               userId={userId}
