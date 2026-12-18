@@ -43,6 +43,7 @@ import { ChatDock } from "@/components/chat/ChatDock"
 import { CalculatorWidget } from "@/components/calculator/CalculatorWidget"
 import { usePushNotifications } from "@/lib/hooks/usePushNotifications"
 import { UserProvider } from "@/components/layout/UserContext"
+import { PoweredByNeev } from "@/components/brand/PoweredByNeev"
 // GAMES DISABLED (perf) — global game overlays commented out, not deleted.
 // import { GameCelebrations } from "@/components/game/celebrations/GameCelebrations"
 // import { PetCompanion } from "@/components/game/pet/PetCompanion"
@@ -526,6 +527,8 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
             </p>
           </div>
         </div>
+
+        <PoweredByNeev />
 
         <div className="flex-1" />
 

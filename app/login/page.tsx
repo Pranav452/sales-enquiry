@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Anchor } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PoweredByNeev } from "@/components/brand/PoweredByNeev"
 
 const COMPANIES = [
   { value: "manilal", label: "Sales bridge - MP" },
@@ -84,6 +85,9 @@ export default function LoginPage() {
             <Anchor className="h-4 w-4 text-primary-foreground" />
           </div>
           <span className="text-xl font-semibold text-foreground">Freight CRM</span>
+        </div>
+        <div className="flex justify-center mb-6 -mt-4">
+          <PoweredByNeev tone="light" />
         </div>
 
         <div className="bg-card border border-border rounded-xl shadow-sm p-8">
