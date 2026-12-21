@@ -31,6 +31,7 @@ import {
   FileText,
   Globe,
   Ship,
+  ChevronDown,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
@@ -400,6 +401,24 @@ function bumpProfileVersion() {
 
 // ─── Main layout ──────────────────────────────────────────────
 
+// ─── Sidebar structure ────────────────────────────────────────
+
+type NavIcon = React.ComponentType<{ className?: string }>
+interface NavLink  { label: string; href: string; icon: NavIcon }
+interface NavGroup { key: string; label: string; icon: NavIcon; children: NavLink[] }
+type NavItem = NavLink | NavGroup
+
+function isNavGroup(item: NavItem): item is NavGroup {
+  return "children" in item
+}
+
+function isHrefActive(pathname: string, href: string): boolean {
+  if (href === "/home" || href === "/rates" || href === "/activities" || href === "/sales-leads") {
+    return pathname === href
+  }
+  return pathname.startsWith(href)
+}
+
 interface Props {
   role: string
   displayName: string
@@ -425,6 +444,8 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
   const [mounted, setMounted]     = useState(false)
   const [bellOpen, setBellOpen]   = useState(false)
   const bellRef = useRef<HTMLDivElement>(null)
+  // Sidebar groups: undefined = follow active route, boolean = user toggled
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
   const { reminders, unreadRooms, cutoffs, totalCount, loading, dismissReminder } =
     useNotifications(userId)
@@ -477,28 +498,51 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
   const nextTheme         = THEMES[(currentThemeIndex + 1) % THEMES.length]
   const CurrentThemeIcon  = THEMES[currentThemeIndex]?.icon ?? Sun
 
-  const navLinks = [
-    { label: "Home",              href: "/home",                   icon: Home },
-    { label: "New Enquiry",       href: "/enquiry",                icon: ClipboardList },
-    { label: "Recent Enquiries",  href: "/enquiries",              icon: List },
-    { label: "Activity Tracker",  href: "/activities",             icon: Phone },
-    { label: "Sales Leads",       href: "/sales-leads",            icon: Target },
-    { label: "Contacts",          href: "/contacts",               icon: BookUser },
-    { label: "Export",            href: "/export",                 icon: FileDown },
-    { label: "Rate Explorer",     href: "/rates",                  icon: TrendingUp },
-    { label: "Chat",              href: "/chat",                   icon: MessageSquare },
-    { label: "Quotations",        href: "/quotations",             icon: FileText },
-    { label: "Freehand Tracker",  href: "/freehand",               icon: Ship },
-    ...(role === "admin"
-      ? [
-          { label: "Dashboard",          href: "/dashboard",           icon: LayoutDashboard },
-          { label: "Activity Dashboard", href: "/activities/dashboard", icon: BarChart2 },
-          { label: "Lead Dashboard",     href: "/sales-leads/dashboard", icon: BarChart2 },
-          { label: "Audit Log",          href: "/audit",               icon: ScrollText },
-          { label: "Manage Rates",       href: "/rates/manage",        icon: Settings2 },
-          { label: "Rate Sheet",         href: "/rate-sheet",          icon: Globe },
-        ]
+  const isAdmin = role === "admin"
+  const navItems: NavItem[] = [
+    { label: "Home", href: "/home", icon: Home },
+    ...(isAdmin
+      ? [{
+          key: "dashboards", label: "Dashboards", icon: LayoutDashboard,
+          children: [
+            { label: "Dashboard",          href: "/dashboard",             icon: LayoutDashboard },
+            { label: "Activity Dashboard", href: "/activities/dashboard",  icon: BarChart2 },
+            { label: "Lead Dashboard",     href: "/sales-leads/dashboard", icon: BarChart2 },
+          ],
+        } as NavGroup]
       : []),
+    {
+      key: "rates", label: "Rates", icon: TrendingUp,
+      children: [
+        { label: "Rate Explorer", href: "/rates", icon: TrendingUp },
+        ...(isAdmin
+          ? [
+              { label: "Manage Rates", href: "/rates/manage", icon: Settings2 },
+              { label: "Rate Sheet",   href: "/rate-sheet",   icon: Globe },
+            ]
+          : []),
+      ],
+    },
+    {
+      key: "enquiries", label: "Enquiries", icon: ClipboardList,
+      children: [
+        { label: "New Enquiry",      href: "/enquiry",    icon: ClipboardList },
+        { label: "Recent Enquiries", href: "/enquiries",  icon: List },
+        { label: "Quotations",       href: "/quotations", icon: FileText },
+      ],
+    },
+    {
+      key: "crm", label: "Activity & Contacts", icon: Phone,
+      children: [
+        { label: "Activity Tracker", href: "/activities",  icon: Phone },
+        { label: "Contacts",         href: "/contacts",    icon: BookUser },
+        { label: "Sales Leads",      href: "/sales-leads", icon: Target },
+      ],
+    },
+    { label: "Chat",             href: "/chat",     icon: MessageSquare },
+    { label: "Freehand Tracker", href: "/freehand", icon: Ship },
+    { label: "Export",           href: "/export",   icon: FileDown },
+    ...(isAdmin ? [{ label: "Audit Log", href: "/audit", icon: ScrollText }] : []),
     ...(email === "sales2.bom@manilal.com"
       ? [{ label: "Ronaldo", href: "/ronaldo", icon: Flame }]
       : []),
@@ -629,43 +673,95 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
             "bg-card border-r border-border flex flex-col py-3 gap-0.5 flex-shrink-0 overflow-hidden"
           )}
         >
-          {/* Nav links */}
-          {navLinks.map(({ label, href, icon: Icon }) => {
-            const isActive =
-              href === "/home"
-                ? pathname === "/home"
-                : href === "/enquiry"
-                  ? pathname === "/enquiry" || pathname.startsWith("/enquiry?")
-                  : href === "/rates"
-                    ? pathname === "/rates"
-                    : href === "/activities"
-                      ? pathname === "/activities"
-                      : href === "/sales-leads"
-                        ? pathname === "/sales-leads"
-                        : pathname.startsWith(href)
-
-            return (
-              <FastLink
-                key={href}
-                href={href}
-                className={cn(
-                  "flex items-center h-10 mx-1.5 px-2.5 gap-3 rounded-lg transition-colors",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                <Icon className="h-5 w-5 shrink-0" />
-                <span
+          {/* Nav links + collapsible groups */}
+          {navItems.map((item) => {
+            if (!isNavGroup(item)) {
+              const Icon = item.icon
+              const active = isHrefActive(pathname, item.href)
+              return (
+                <FastLink
+                  key={item.href}
+                  href={item.href}
                   className={cn(
-                    "whitespace-nowrap text-sm font-medium",
-                    "opacity-0 group-hover/nav:opacity-100",
-                    "transition-opacity duration-150 delay-75"
+                    "flex items-center h-10 mx-1.5 px-2.5 gap-3 rounded-lg transition-colors",
+                    active
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                 >
-                  {label}
-                </span>
-              </FastLink>
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span
+                    className={cn(
+                      "whitespace-nowrap text-sm font-medium",
+                      "opacity-0 group-hover/nav:opacity-100",
+                      "transition-opacity duration-150 delay-75"
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </FastLink>
+              )
+            }
+
+            const GroupIcon   = item.icon
+            const hasActive   = item.children.some((c) => isHrefActive(pathname, c.href))
+            const open        = openGroups[item.key] ?? hasActive
+            return (
+              <div key={item.key}>
+                <button
+                  type="button"
+                  onClick={() => setOpenGroups((prev) => ({ ...prev, [item.key]: !open }))}
+                  aria-expanded={open}
+                  className={cn(
+                    "flex items-center w-[calc(100%-0.75rem)] h-10 mx-1.5 px-2.5 gap-3 rounded-lg transition-colors",
+                    hasActive
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <GroupIcon className="h-5 w-5 shrink-0" />
+                  <span
+                    className={cn(
+                      "whitespace-nowrap text-sm font-medium flex-1 text-left",
+                      "opacity-0 group-hover/nav:opacity-100",
+                      "transition-opacity duration-150 delay-75"
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 shrink-0 transition-transform duration-150",
+                      "opacity-0 group-hover/nav:opacity-100",
+                      open && "rotate-180"
+                    )}
+                  />
+                </button>
+
+                {/* Children only show while the sidebar is expanded */}
+                {open && (
+                  <div className="hidden group-hover/nav:block ml-6 mr-1.5 mt-0.5 mb-1 pl-2 border-l border-border space-y-0.5">
+                    {item.children.map(({ label, href, icon: Icon }) => {
+                      const active = isHrefActive(pathname, href)
+                      return (
+                        <FastLink
+                          key={href}
+                          href={href}
+                          className={cn(
+                            "flex items-center h-8 px-2 gap-2.5 rounded-md transition-colors",
+                            active
+                              ? "bg-primary/10 text-primary"
+                              : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="whitespace-nowrap text-[13px] font-medium">{label}</span>
+                        </FastLink>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
 
