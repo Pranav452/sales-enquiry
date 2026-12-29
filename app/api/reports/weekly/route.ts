@@ -89,6 +89,7 @@ export async function GET(req: NextRequest) {
           SUM(CASE WHEN ISNULL(STATUS,'') NOT IN ('NO_ANSWER','INVALID_NUMBER','BUSY','') THEN 1 ELSE 0 END) AS reached
         FROM [dbo].[TBL_CALLS_VISITS]
         WHERE ACTIVITY_DATE >= @date_from AND ACTIVITY_DATE <= @date_to
+          AND ACTIVITY_TYPE <> 'RATE_EMAIL'
           ${mine ? "AND CREATED_BY = @created_by" : ""}
         GROUP BY SALES_PERSON
       `)

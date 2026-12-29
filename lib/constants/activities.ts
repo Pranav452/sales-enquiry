@@ -11,6 +11,8 @@ export interface ActivityTypeDef {
   description: string
   color: string          // Tailwind bg class for badges
   textColor: string      // Tailwind text class
+  /** Logged by the system only; not offered when adding an activity by hand. */
+  auto?: boolean
 }
 
 export const ACTIVITY_TYPES: ActivityTypeDef[] = [
@@ -61,6 +63,15 @@ export const ACTIVITY_TYPES: ActivityTypeDef[] = [
     description: "Call that resulted in a confirmed shipment or booking",
     color:       "bg-emerald-100 dark:bg-emerald-900/40",
     textColor:   "text-emerald-700 dark:text-emerald-300",
+  },
+  {
+    value:       "RATE_EMAIL",
+    label:       "Rate Email",
+    points:      0,
+    description: "Rate sheet emailed from Rate Promotions (logged automatically)",
+    color:       "bg-amber-100 dark:bg-amber-900/40",
+    textColor:   "text-amber-700 dark:text-amber-300",
+    auto:        true,
   },
 ]
 
