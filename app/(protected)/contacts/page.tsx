@@ -101,6 +101,7 @@ const TYPE_STYLE: Record<string, { dot: string; icon: React.ReactNode; label: st
   CLIENT_VISIT:  { dot: "bg-green-500",  icon: <Users />,          label: "Client Visit" },
   VISIT_SECURED: { dot: "bg-purple-600", icon: <Trophy />,         label: "Visit Secured" },
   CALL_SECURED:  { dot: "bg-emerald-600", icon: <Trophy />,        label: "Called & Secured" },
+  RATE_EMAIL:    { dot: "bg-amber-400",  icon: <Mail />,           label: "Rate Email" },
 }
 
 // ─── Helpers ───────────────────────────────────────────────────
@@ -341,14 +342,14 @@ function ClientDetailModal({
         {!histLoading && history.length > 0 && (
           <div className="flex items-center gap-4 px-5 py-2.5 bg-muted/40 border-b border-border flex-shrink-0 flex-wrap">
             <span className="text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">{history.length}</span> call{history.length !== 1 ? "s" : ""} logged
+              <span className="font-semibold text-foreground">{history.length}</span> {history.length !== 1 ? "activities" : "activity"} logged
             </span>
             <span className="text-xs text-muted-foreground">
               <span className="font-semibold text-primary">{totalXp} XP</span> earned
             </span>
             {/* Type breakdown */}
             <div className="flex items-center gap-2 ml-auto">
-              {(["COLD_CALL","WARM_CALL","CLIENT_VISIT","VISIT_SECURED","CALL_SECURED"] as const).map((type) => {
+              {(["COLD_CALL","WARM_CALL","CLIENT_VISIT","VISIT_SECURED","CALL_SECURED","RATE_EMAIL"] as const).map((type) => {
                 const count = history.filter((h) => h.activity_type === type).length
                 if (!count) return null
                 const s = TYPE_STYLE[type]

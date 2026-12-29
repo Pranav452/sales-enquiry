@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { LEAD_STATUS_MAP } from "@/lib/constants/sales-leads"
 import { displayStatus } from "@/lib/constants/dropdowns"
+import { PromotionHistory } from "@/components/promotions/PromotionHistory"
 
 interface Contact360 {
   contact: {
@@ -241,6 +242,15 @@ export default function Contact360Page() {
             ))}
           </div>
         </SectionCard>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Mail className="h-4 w-4 text-muted-foreground" /> Rate Promotions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0"><PromotionHistory contactId={contact.id} /></CardContent>
+        </Card>
 
       </div>
     </div>

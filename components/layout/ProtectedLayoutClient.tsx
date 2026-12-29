@@ -32,6 +32,7 @@ import {
   Globe,
   Ship,
   ChevronDown,
+  Megaphone,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
@@ -515,6 +516,7 @@ export function ProtectedLayoutClient({ role, displayName, branch, company, user
       key: "rates", label: "Rates", icon: TrendingUp,
       children: [
         { label: "Rate Explorer", href: "/rates", icon: TrendingUp },
+        { label: "Rate Promotions", href: "/promotions", icon: Megaphone },
         ...(isAdmin
           ? [
               { label: "Manage Rates", href: "/rates/manage", icon: Settings2 },
