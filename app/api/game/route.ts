@@ -11,7 +11,6 @@ import type { GameApiResponse, GameProfile } from "@/lib/game/types"
  * GET /api/game
  * The Grand Voyage — the viewer's game profile + the crew leaderboard.
  * Everything is derived from TBL_CALLS_VISITS; nothing is stored.
- * Automatic RATE_EMAIL rows are left out: bulk mail must not earn streaks or quests.
  * Non-admins see other players' level/XP/streak but not their activity breakdown.
  */
 
@@ -52,13 +51,13 @@ export async function GET() {
       pool.request().input("today", today).query<RawDayRow>(`
         SELECT SALES_PERSON AS person, ${DAY_COLS}
         FROM [dbo].[TBL_CALLS_VISITS]
-        WHERE SALES_PERSON IS NOT NULL AND SALES_PERSON <> '' AND ACTIVITY_DATE <= @today AND ACTIVITY_TYPE <> 'RATE_EMAIL'
+        WHERE SALES_PERSON IS NOT NULL AND SALES_PERSON <> '' AND ACTIVITY_DATE <= @today
         GROUP BY SALES_PERSON, ACTIVITY_DATE, CONVERT(varchar(10), CREATED_AT, 120)
       `),
       pool.request().input("today", today).query<RawPersonExtras>(`
         SELECT SALES_PERSON AS person, ${EXTRA_COLS}
         FROM [dbo].[TBL_CALLS_VISITS]
-        WHERE SALES_PERSON IS NOT NULL AND SALES_PERSON <> '' AND ACTIVITY_DATE <= @today AND ACTIVITY_TYPE <> 'RATE_EMAIL'
+        WHERE SALES_PERSON IS NOT NULL AND SALES_PERSON <> '' AND ACTIVITY_DATE <= @today
         GROUP BY SALES_PERSON
       `),
     ])
@@ -80,13 +79,13 @@ export async function GET() {
         pool.request().input("today", today).input("uid", auth.userId).query<RawDayRow>(`
           SELECT '__me__' AS person, ${DAY_COLS}
           FROM [dbo].[TBL_CALLS_VISITS]
-          WHERE CREATED_BY = @uid AND ACTIVITY_DATE <= @today AND ACTIVITY_TYPE <> 'RATE_EMAIL'
+          WHERE CREATED_BY = @uid AND ACTIVITY_DATE <= @today
           GROUP BY ACTIVITY_DATE, CONVERT(varchar(10), CREATED_AT, 120)
         `),
         pool.request().input("today", today).input("uid", auth.userId).query<RawPersonExtras>(`
           SELECT '__me__' AS person, ${EXTRA_COLS}
           FROM [dbo].[TBL_CALLS_VISITS]
-          WHERE CREATED_BY = @uid AND ACTIVITY_DATE <= @today AND ACTIVITY_TYPE <> 'RATE_EMAIL'
+          WHERE CREATED_BY = @uid AND ACTIVITY_DATE <= @today
         `),
       ])
       const ex = mineExtra.recordset[0]

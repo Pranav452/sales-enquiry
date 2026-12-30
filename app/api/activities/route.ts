@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   }
 
-  if (!body.activity_type || !ACTIVITY_TYPE_MAP[body.activity_type] || ACTIVITY_TYPE_MAP[body.activity_type].auto) {
+  if (!body.activity_type || !ACTIVITY_TYPE_MAP[body.activity_type]) {
     return NextResponse.json({ error: "Invalid activity_type" }, { status: 400 })
   }
   if (!body.activity_date) {

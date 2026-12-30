@@ -6,7 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { PromotionHistory } from "@/components/promotions/PromotionHistory"
+import { MailHistory } from "@/components/mails/MailHistory"
 import { LEAD_STATUS_MAP } from "@/lib/constants/sales-leads"
 import type { SalesLead } from "@/components/sales-leads/SalesLeadList"
 import { ModeIcon, TEXT_DIM, TEXT_SUBTLE, fmtDate, portWithCode, splitEmails, str } from "./lead-utils"
@@ -176,8 +176,8 @@ export function LeadDetailsPanel({ lead, loading, downloading, onDownloadPdf, cl
         </button>
       </Section>
 
-      <Section title="Rate promotions">
-        <PromotionHistory leadId={lead.id} />
+      <Section title="Mails">
+        <MailHistory leadId={lead.id} />
       </Section>
 
       <Section title="Sender">
