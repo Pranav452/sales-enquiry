@@ -83,7 +83,6 @@ const TYPE_LABELS: Record<string, string> = {
   VISIT_SECURED: "Visit — Secured",
   SHIPPING_LINE_VISIT: "Shipping Line Visit",
   CALL_SECURED:  "Called & Secured",
-  RATE_EMAIL:    "Rate Email",
 }
 
 function formatDate(d: string | null) {

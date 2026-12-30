@@ -208,7 +208,7 @@ export function ActivityForm({ editingId, defaultSalesPerson, defaultBranch, def
             Activity Type<span className="text-red-500 ml-0.5">*</span>
           </Label>
           <div className="grid grid-cols-2 gap-2">
-            {ACTIVITY_TYPES.filter((t) => !t.auto || t.value === form.activity_type).map((t) => (
+            {ACTIVITY_TYPES.map((t) => (
               <button
                 key={t.value}
                 type="button"
