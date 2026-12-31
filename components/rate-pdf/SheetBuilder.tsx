@@ -10,7 +10,7 @@ import { FastLink } from "@/components/ui/fast-link"
 import { useUser } from "@/components/layout/UserContext"
 import { cn } from "@/lib/utils"
 import {
-  autoSubtitle, calcSell, emptySheet, fmtDate, formatRate, isBelowCost, MAX_ITEMS, pdfFileName, RATE_COLS, sheetProblem, toCustomerSheet,
+  autoSubtitle, calcSell, chargesText, emptySheet, fmtDate, formatRate, isBelowCost, MAX_ITEMS, pdfFileName, RATE_COLS, sheetProblem, toCustomerSheet,
   todayIST, type RateSheet, type RateCol, type SheetItem,
 } from "@/lib/rate-pdf"
 import { LinerRatePicker, type LinerRate } from "./LinerRatePicker"
@@ -25,6 +25,7 @@ function fromLiner(r: LinerRate): SheetItem {
     r20: { buy: r.rate_20, sell: "" }, r40: { buy: r.rate_40, sell: "" },
     // Liner rates are stored with one 40' price; start 40'HC from the same figure.
     r40hc: { buy: r.rate_40, sell: "" },
+    charges: chargesText(r.surcharges, r.currency),
   }
 }
 
@@ -94,7 +95,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
   function addBlank() {
     set("items", [...sheet.items, {
       id: `m-${crypto.randomUUID()}`, origin: "", port: "", country: "", line: "", transit: "", liner_valid_to: null,
-      r20: { buy: null, sell: "" }, r40: { buy: null, sell: "" }, r40hc: { buy: null, sell: "" },
+      r20: { buy: null, sell: "" }, r40: { buy: null, sell: "" }, r40hc: { buy: null, sell: "" }, charges: "",
     }])
   }
 
@@ -193,7 +194,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold">Rates ({sheet.items.length})</h2>
-            <p className="text-xs text-muted-foreground">Leave Sell empty to use liner rate plus margin, or type your own price or text such as &quot;Case to case&quot;.</p>
+            <p className="text-xs text-muted-foreground">Leave Sell empty to use liner rate plus margin, or type your own price or text such as &quot;Case to case&quot;. Additional charges print in the same row; edit or clear them here.</p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setPicking((p) => !p)}>{picking ? "Hide liner rates" : "Add from liner rates"}</Button>
@@ -202,8 +203,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
         </div>
         {picking && (
           <div className="rounded-lg bg-muted/30 p-3">
-            <LinerRatePicker added={added} onAdd={addRates}
-              onCopyCharges={(t) => setSheet((s) => (s.charges.includes(t) ? s : { ...s, charges: [s.charges.trim(), t].filter(Boolean).join("\n") }))} />
+            <LinerRatePicker added={added} onAdd={addRates} />
           </div>
         )}
         {sheet.items.length > 0 && (
@@ -213,6 +213,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
                 <tr className="border-b border-border bg-muted/50">
                   <th className={th}>From</th><th className={th}>To</th><th className={th}>Line</th><th className={th}>Transit</th>
                   {RATE_COLS.map((c) => <th key={c.key} className={th}>{c.label} <span className="font-normal">liner / sell</span></th>)}
+                  <th className={th}>Additional charges</th>
                   <th />
                 </tr>
               </thead>
@@ -224,6 +225,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
                     <td className={td}><Input aria-label={`Line, row ${i + 1}`} value={it.line} maxLength={50} className="h-8 w-24" onChange={(e) => setItem(i, { line: e.target.value })} /></td>
                     <td className={td}><Input aria-label={`Transit, row ${i + 1}`} value={it.transit} maxLength={30} className="h-8 w-20" onChange={(e) => setItem(i, { transit: e.target.value })} /></td>
                     {RATE_COLS.map((c) => <RateInputs key={c.key} col={c.key} label={`${c.label} ${it.port}`} item={it} sheet={sheet} onChange={(cell) => setItem(i, { [c.key]: cell })} />)}
+                    <td className={td}><Input aria-label={`Additional charges, row ${i + 1}`} title={it.charges} value={it.charges} maxLength={500} placeholder="None" className="h-8 min-w-[240px]" onChange={(e) => setItem(i, { charges: e.target.value })} /></td>
                     <td className={cn(td, "whitespace-nowrap text-right text-muted-foreground")}>
                       <button type="button" aria-label={`Move ${it.port} up`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-1 hover:text-foreground disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
                       <button type="button" aria-label={`Move ${it.port} down`} disabled={i === sheet.items.length - 1} onClick={() => move(i, 1)} className="rounded p-1 hover:text-foreground disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
@@ -238,7 +240,7 @@ function Editor({ id, initial }: { id: number | null; initial: RateSheet }) {
       </section>
 
       <section className="grid gap-4 rounded-lg border border-border p-4 md:grid-cols-2">
-        <Field label="Additional charges (one per line)"><textarea rows={6} maxLength={4000} className={areaCls} value={sheet.charges} placeholder="THC, BL fee, seal charges..." onChange={(e) => set("charges", e.target.value)} /></Field>
+        <Field label="Charges for all destinations (optional, one per line)"><textarea rows={6} maxLength={4000} className={areaCls} value={sheet.charges} placeholder="THC, BL fee, seal charges..." onChange={(e) => set("charges", e.target.value)} /></Field>
         <Field label="Terms and conditions (one per line)"><textarea rows={6} maxLength={4000} className={areaCls} value={sheet.terms} onChange={(e) => set("terms", e.target.value)} /></Field>
       </section>
 

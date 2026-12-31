@@ -35,6 +35,22 @@ function fit(doc: jsPDF, text: string, x: number, y: number, maxW: number, size:
   doc.text(t, x, y, { align, baseline: "middle" })
 }
 
+/** Wraps comma-separated charges without splitting a charge across lines where possible. */
+function wrapCharges(doc: jsPDF, text: string, maxW: number): string[] {
+  const lines: string[] = []
+  let line = ""
+  for (const part of latin(text).split(/,\s+/).filter(Boolean)) {
+    const next = line ? `${line}, ${part}` : part
+    if (doc.getTextWidth(next + ",") <= maxW) { line = next; continue }
+    if (line) lines.push(line + ",")
+    const pieces = doc.splitTextToSize(part, maxW) as string[]
+    lines.push(...pieces.slice(0, -1))
+    line = pieces[pieces.length - 1]
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
 export async function buildRateSheetPdf(s: CustomerSheet, company: string, logo: PdfLogo | null): Promise<jsPDF> {
   const { jsPDF } = await import("jspdf")
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true })
@@ -71,17 +87,23 @@ export async function buildRateSheetPdf(s: CustomerSheet, company: string, logo:
   y += 5; rule(y); y += 4
 
   // ── Table: two side-by-side blocks, or one wide block with extra columns ──
-  const wide = s.show_line || s.show_transit || s.show_origin
+  const wide = s.show_line || s.show_transit || s.show_origin || s.show_charges
   const blocks = wide || s.rows.length <= 12 ? 1 : 2
   const gutter = 6
   const bw = (W - 2 * M - gutter * (blocks - 1)) / blocks
-  const rateW = blocks === 2 ? 15.5 : 22
+  const rateW = blocks === 2 ? 15.5 : s.show_charges ? 17 : 22
   const extras = [
-    ...(s.show_origin ? [{ label: "FROM", key: "origin" as const, w: 32 }] : []),
-    ...(s.show_line ? [{ label: "CARRIER", key: "line" as const, w: 34 }] : []),
-    ...(s.show_transit ? [{ label: "TRANSIT", key: "transit" as const, w: 24 }] : []),
+    ...(s.show_origin ? [{ label: "FROM", key: "origin" as const, w: s.show_charges ? 26 : 32 }] : []),
+    ...(s.show_line ? [{ label: "CARRIER", key: "line" as const, w: s.show_charges ? 20 : 34 }] : []),
+    ...(s.show_transit ? [{ label: "TRANSIT", key: "transit" as const, w: s.show_charges ? 17 : 24 }] : []),
   ]
-  const portW = bw - rateW * 3 - extras.reduce((n, e) => n + e.w, 0)
+  const free = bw - rateW * 3 - extras.reduce((n, e) => n + e.w, 0)
+  const portW = s.show_charges ? Math.min(46, free * 0.5) : free
+  const chargeW = free - portW
+  const LINE_H = 3.1
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7.5)
+  const charges = s.rows.map((r) => (s.show_charges ? wrapCharges(doc, r.charges || "-", chargeW - 5) : []))
+  const heights = charges.map((c) => Math.max(ROW_H, c.length * LINE_H + 2.6))
 
   const header = (x: number, top: number) => {
     fill(GOLD); doc.roundedRect(x, top, bw, HEAD_H, 1.2, 1.2, "F")
@@ -91,38 +113,50 @@ export async function buildRateSheetPdf(s: CustomerSheet, company: string, logo:
     let cx = x + portW
     for (const e of extras) { fit(doc, e.label, cx + e.w / 2, mid, e.w - 2, 8, "center"); cx += e.w }
     for (const l of ["20'GP", "40'GP", "40'HC"]) { fit(doc, l, cx + rateW / 2, mid, rateW - 1, 8, "center"); cx += rateW }
+    if (s.show_charges) fit(doc, "ADDITIONAL CHARGES", cx + 2.5, mid, chargeW - 4, 8)
   }
-  const row = (r: CustomerSheet["rows"][number], i: number, x: number, top: number) => {
-    fill(i % 2 ? ROW_B : ROW_A); doc.roundedRect(x, top, bw, ROW_H, 0.9, 0.9, "F")
+  const row = (n: number, i: number, x: number, top: number) => {
+    const r = s.rows[n], h = heights[n]
+    fill(i % 2 ? ROW_B : ROW_A); doc.roundedRect(x, top, bw, h, 0.9, 0.9, "F")
     ink(WHITE); doc.setFont("helvetica", "bold")
-    const mid = top + ROW_H / 2
+    const mid = top + h / 2
     fit(doc, r.port, x + 2.5, mid, portW - 4, 8.5)
     let cx = x + portW
     for (const e of extras) { fit(doc, r[e.key] || "-", cx + e.w / 2, mid, e.w - 2, 8, "center"); cx += e.w }
     for (const v of r.rates) { fit(doc, v, cx + rateW / 2, mid, rateW - 1, 8.5, "center"); cx += rateW }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5)
+    charges[n].forEach((t, k) => doc.text(t, cx + 2.5, mid + (k - (charges[n].length - 1) / 2) * LINE_H, { baseline: "middle" }))
   }
 
   const BOTTOM = H - 30          // room for the footer
   let at = 0
   while (at < s.rows.length) {
-    const perBlock = Math.max(1, Math.floor((BOTTOM - y - HEAD_H - GAP) / (ROW_H + GAP)))
+    // Rows can differ in height only in the single-block layout.
+    const room = BOTTOM - y - HEAD_H - GAP
+    let perBlock = 0
+    for (let used = 0; at + perBlock < s.rows.length; perBlock++) {
+      used += heights[at + perBlock] + GAP
+      if (used > room) break
+    }
+    perBlock = Math.max(1, perBlock)
     const left = s.rows.length - at
     const take = Math.min(left, perBlock * blocks)
     const inFirst = Math.ceil(take / blocks)
     for (let b = 0; b < blocks; b++) {
-      const part = s.rows.slice(at + b * inFirst, Math.min(at + take, at + (b + 1) * inFirst))
-      if (!part.length) continue
+      const from = at + b * inFirst, to = Math.min(at + take, from + inFirst)
+      if (from >= to) continue
       const x = M + b * (bw + gutter)
       header(x, y)
-      part.forEach((r, i) => row(r, i, x, y + HEAD_H + GAP + i * (ROW_H + GAP)))
+      let top = y + HEAD_H + GAP
+      for (let n = from; n < to; n++) { row(n, n - from, x, top); top += heights[n] + GAP }
     }
+    y += HEAD_H + GAP + heights.slice(at, at + inFirst).reduce((a, h) => a + h + GAP, 0) + 4
     at += take
-    y += HEAD_H + GAP + inFirst * (ROW_H + GAP) + 4
     if (at < s.rows.length) { doc.addPage(); background(); y = 14 }
   }
 
   // ── Charges and terms ──
-  for (const [heading, lines] of [["ADDITIONAL CHARGES", s.charges], ["TERMS & CONDITIONS", s.terms]] as const) {
+  for (const [heading, lines] of [["CHARGES FOR ALL DESTINATIONS", s.charges], ["TERMS & CONDITIONS", s.terms]] as const) {
     if (!lines.length) continue
     doc.setFont("helvetica", "normal"); doc.setFontSize(8)
     const wrapped = lines.flatMap((l) => (doc.splitTextToSize(latin(l), W - 2 * M - 8) as string[])
