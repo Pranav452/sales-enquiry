@@ -53,11 +53,12 @@ export async function buildRateSheetPdf(s: CustomerSheet, company: string, logo:
   background()
   let y = 9
   if (logo) {
-    const k = Math.min(60 / logo.w, 28 / logo.h)
+    const k = Math.min(60 / logo.w, (links ? 28 : 38) / logo.h)
     const w = logo.w * k, h = logo.h * k
-    if (links) { fill(WHITE); doc.roundedRect((W - w) / 2 - 3, y, w + 6, h + 4, 1.5, 1.5, "F") }
-    doc.addImage(logo.data, logo.format, (W - w) / 2, y + (links ? 2 : 0), w, h)
-    y += h + (links ? 4 : 0) + 8
+    // Both logos have dark lettering on white, so they sit on a white panel.
+    fill(WHITE); doc.roundedRect((W - w) / 2 - 3, y, w + 6, h + 4, 1.5, 1.5, "F")
+    doc.addImage(logo.data, logo.format, (W - w) / 2, y + 2, w, h)
+    y += h + 12
   } else y += 8
   ink(WHITE); doc.setFont("times", "bold")
   fit(doc, s.title.toUpperCase(), W / 2, y, W - 40, 27, "center")
@@ -164,7 +165,7 @@ function loadLogo(company: string): Promise<PdfLogo | null> {
   if (!p) {
     p = (async () => {
       const img = new Image()
-      img.src = company === "links" ? "/linkslogo.png" : "/logo.jpeg"
+      img.src = company === "links" ? "/linkslogo.png" : "/manilal-legacy-logo.jpg"
       await img.decode()
       const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight))
       const c = document.createElement("canvas")
