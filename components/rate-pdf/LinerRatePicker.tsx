@@ -15,10 +15,9 @@ export interface LinerRate {
   surcharges: string | null; notes: string | null
 }
 
-export function LinerRatePicker({ added, onAdd, onCopyCharges }: {
+export function LinerRatePicker({ added, onAdd }: {
   added: Set<string>
   onAdd: (rates: LinerRate[]) => void
-  onCopyCharges: (text: string) => void
 }) {
   const [q, setQ] = useState("")
   const [origin, setOrigin] = useState("")
@@ -62,7 +61,6 @@ export function LinerRatePicker({ added, onAdd, onCopyCharges }: {
                   <td className={cn(td, "whitespace-nowrap text-muted-foreground")}>{fmtDate(r.valid_to)}</td>
                   <td className={cn(td, "max-w-[220px]")}>
                     {extra && <span className="block truncate text-xs text-muted-foreground" title={extra}>{extra}</span>}
-                    {r.surcharges && <button type="button" onClick={() => onCopyCharges(r.surcharges!)} className="text-xs text-blue-600 hover:underline">Copy to charges</button>}
                   </td>
                   <td className={cn(td, "text-right")}>
                     <Button type="button" size="sm" variant={has ? "ghost" : "outline"} disabled={has} onClick={() => onAdd([r])}>{has ? "Added" : "Add"}</Button>

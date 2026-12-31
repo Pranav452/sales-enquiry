@@ -25,6 +25,8 @@ export interface SheetItem {
   r20: RateCell
   r40: RateCell
   r40hc: RateCell
+  /** Charges on top of this row's rate, printed in the row itself. */
+  charges: string
 }
 
 export interface Margin {
@@ -42,6 +44,7 @@ export interface RateSheet {
   currency: string
   valid_from: string
   valid_to: string
+  /** Charges that apply to every row, printed below the table. */
   charges: string
   terms: string
   margin: Margin
@@ -74,6 +77,29 @@ const origins = (items: Pick<SheetItem, "origin">[]) =>
 export function autoSubtitle(items: Pick<SheetItem, "origin">[]): string {
   const from = origins(items)
   return !items.length ? "" : from.length === 1 ? `EXPORT RATES | EX ${from[0]}` : "EXPORT RATES"
+}
+
+// ─── Additional charges ──────────────────────────────────────
+
+const UNITS: Record<string, string> = { teu: "TEU", ctr: "container", bl: "BL" }
+
+/**
+ * Turns liner surcharges ("BAF:incl;FAF:70/teu;AMS:extra") into customer wording
+ * ("FAF USD 70/TEU, AMS extra"). Charges already included in the rate are left out.
+ */
+export function chargesText(surcharges: string | null, currency: string): string {
+  return (surcharges ?? "").split(";").map((part) => {
+    const at = part.indexOf(":")
+    if (at < 0) return part.trim()
+    const code = part.slice(0, at).trim(), value = part.slice(at + 1).trim()
+    if (/^incl/i.test(value)) return ""
+    // Different amount per size: 75/20-105/40
+    const sized = /^([\d.]+)\/20'?-([\d.]+)\/40'?$/.exec(value)
+    if (sized) return `${code} ${currency} ${sized[1]}/20' & ${sized[2]}/40'`
+    const amount = /^([\d.]+)(?:\/(\w+))?$/.exec(value)
+    if (amount) return `${code} ${currency} ${amount[1]}${amount[2] ? `/${UNITS[amount[2].toLowerCase()] ?? amount[2]}` : ""}`
+    return `${code} ${value}`.trim()
+  }).filter(Boolean).join(", ")
 }
 
 // ─── Pricing ─────────────────────────────────────────────────
@@ -125,7 +151,9 @@ export interface CustomerSheet {
   show_transit: boolean
   /** Set when the rows start from different ports. */
   show_origin: boolean
-  rows: { origin: string; port: string; line: string; transit: string; rates: [string, string, string] }[]
+  /** Set when at least one row has its own charges. */
+  show_charges: boolean
+  rows: { origin: string; port: string; line: string; transit: string; rates: [string, string, string]; charges: string }[]
 }
 
 const toLines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean)
@@ -137,6 +165,7 @@ export function toCustomerSheet(s: RateSheet): CustomerSheet {
     valid_from: s.valid_from, valid_to: s.valid_to,
     charges: toLines(s.charges), terms: toLines(s.terms),
     show_line: s.show_line, show_transit: s.show_transit, show_origin: origins(s.items).length > 1,
+    show_charges: s.items.some((i) => i.charges.trim()),
     rows: s.items.map((i) => ({
       origin: i.origin,
       port: i.port,
@@ -147,6 +176,7 @@ export function toCustomerSheet(s: RateSheet): CustomerSheet {
         displaySell(i.r40, s.margin, "r40"),
         displaySell(i.r40hc, s.margin, "r40hc"),
       ],
+      charges: i.charges.trim(),
     })),
   }
 }
@@ -196,6 +226,7 @@ export function sanitizeSheet(input: unknown): RateSheet {
         line: str(r.line, 50).trim(), transit: str(r.transit, 30).trim(),
         liner_valid_to: date(r.liner_valid_to) || null,
         r20: cell(r.r20), r40: cell(r.r40), r40hc: cell(r.r40hc),
+        charges: str(r.charges, 500),
       }
     }),
   }
